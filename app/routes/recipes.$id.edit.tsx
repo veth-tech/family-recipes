@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 
 import { AppHeader } from "@/components/app-header";
@@ -13,22 +13,14 @@ import {
 } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
-import type { RecipeDetailDTO } from "../../server/services/recipes";
+import { recipeKeys, recipeQuery } from "@/lib/queries";
 
 export default function EditRecipe() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: session, isPending } = useSession();
-  const [recipe, setRecipe] = useState<RecipeDetailDTO | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    api
-      .getRecipe(id)
-      .then(setRecipe)
-      .catch((err) => setError(err.message));
-  }, [id]);
+  const { data: recipe, error: loadError } = useQuery(recipeQuery(id));
 
   if (isPending) {
     return (
@@ -57,11 +49,11 @@ export default function EditRecipe() {
     );
   }
 
-  if (error) {
+  if (loadError) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10">
         <AppHeader />
-        <p className="font-base text-[#FF4D50]">⚠️ {error}</p>
+        <p className="font-base text-[#FF4D50]">⚠️ {loadError.message}</p>
       </main>
     );
   }
@@ -83,6 +75,9 @@ export default function EditRecipe() {
         submitLabel="Save changes"
         onSubmit={async (input) => {
           const updated = await api.updateRecipe(recipe.id, input);
+          queryClient.invalidateQueries({ queryKey: recipeKeys.detail(recipe.id) });
+          queryClient.invalidateQueries({ queryKey: recipeKeys.list });
+          queryClient.invalidateQueries({ queryKey: recipeKeys.tags });
           navigate(`/recipes/${updated.id}`);
         }}
         onCancel={() => navigate(`/recipes/${recipe.id}`)}

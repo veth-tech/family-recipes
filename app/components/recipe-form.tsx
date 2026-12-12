@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { BusyLabel } from "@/components/busy-label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { tagsQuery } from "@/lib/queries";
 import type { RecipeDraft } from "../../server/services/import";
 import type { RecipeInput } from "../../server/services/recipes";
 
@@ -35,20 +37,12 @@ export function RecipeForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
   const [ingredients, setIngredients] = useState(initial?.ingredients ?? "");
   const [instructions, setInstructions] = useState(initial?.instructions ?? "");
   const [tagText, setTagText] = useState((initial?.tags ?? []).join(", "));
-  const [allTags, setAllTags] = useState<string[]>([]);
+  const { data: allTags = [] } = useQuery(tagsQuery);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [fixPrompt, setFixPrompt] = useState("");
   const [fixing, setFixing] = useState(false);
   const [fixError, setFixError] = useState<string | null>(null);
-
-  // Existing tags across the library — clickable chips under the input
-  useEffect(() => {
-    api
-      .tags()
-      .then(setAllTags)
-      .catch(() => {}); // non-fatal: typing tags manually always works
-  }, []);
 
   const tags = tagText
     .split(",")

@@ -1,27 +1,19 @@
+import { useQuery } from "@tanstack/react-query";
 import MiniSearch from "minisearch";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import { RecipeCard } from "@/components/recipe-card";
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { recipesQuery } from "@/lib/queries";
 import type { RecipeDTO } from "../../server/services/recipes";
 
 export default function Home() {
-  const [recipes, setRecipes] = useState<RecipeDTO[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: recipes, error } = useQuery(recipesQuery);
   const [query, setQuery] = useState("");
   const [activeTags, setActiveTags] = useState<string[]>([]);
-
-  // The library is public — browsing and searching need no account.
-  useEffect(() => {
-    api
-      .listRecipes()
-      .then(setRecipes)
-      .catch((err) => setError(err.message));
-  }, []);
 
   const tags = useMemo(
     () => [...new Set((recipes ?? []).flatMap((r) => r.tags))].sort(),
@@ -108,7 +100,7 @@ export default function Home() {
         </div>
       )}
 
-      {error && <p className="mt-6 font-base text-[#FF4D50]">⚠️ {error}</p>}
+      {error && <p className="mt-6 font-base text-[#FF4D50]">⚠️ {error.message}</p>}
 
       {recipes && (
         <>

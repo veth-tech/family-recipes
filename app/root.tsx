@@ -1,3 +1,4 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { LinksFunction } from "react-router";
 import {
   Links,
@@ -8,6 +9,7 @@ import {
 } from "react-router";
 
 import "./global.css";
+import { queryClient } from "./lib/query-client";
 
 export const links: LinksFunction = () => [
   {
@@ -60,5 +62,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Outlet />
+    </QueryClientProvider>
+  );
 }

@@ -1,5 +1,6 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { marked } from "marked";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { AppHeader } from "@/components/app-header";
@@ -9,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
-import type { RecipeDetailDTO } from "../../server/services/recipes";
+import { recipeKeys, recipeQuery } from "@/lib/queries";
 
 function formatMinutes(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
@@ -21,8 +22,9 @@ function formatMinutes(minutes: number): string {
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: session } = useSession();
-  const [recipe, setRecipe] = useState<RecipeDetailDTO | null>(null);
+  const { data: recipe, error: loadError } = useQuery(recipeQuery(id));
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [noteText, setNoteText] = useState("");
@@ -30,24 +32,19 @@ export default function RecipeDetail() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function load() {
+  function reload() {
     if (!id) return;
-    api
-      .getRecipe(id)
-      .then(setRecipe)
-      .catch((err) => setError(err.message));
+    queryClient.invalidateQueries({ queryKey: recipeKeys.detail(id) });
   }
-
-  useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
 
   async function handleDelete() {
     if (!id || !window.confirm("Delete this recipe for good?")) return;
     setDeleting(true);
     try {
       await api.deleteRecipe(id);
+      queryClient.removeQueries({ queryKey: recipeKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: recipeKeys.list });
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags });
       navigate("/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -62,7 +59,7 @@ export default function RecipeDetail() {
     try {
       await api.addNote(id, noteText.trim());
       setNoteText("");
-      load();
+      reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -80,7 +77,7 @@ export default function RecipeDetail() {
           `Some photos failed: ${result.errors.map((e) => `${e.name} (${e.error})`).join(", ")}`,
         );
       }
-      load();
+      reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -93,17 +90,19 @@ export default function RecipeDetail() {
     if (!window.confirm("Remove this photo?")) return;
     try {
       await api.deletePhoto(photoId);
-      load();
+      reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   }
 
-  if (error) {
+  const errorMessage = error ?? loadError?.message ?? null;
+
+  if (!recipe && errorMessage) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10">
         <AppHeader />
-        <p className="font-base text-[#FF4D50]">⚠️ {error}</p>
+        <p className="font-base text-[#FF4D50]">⚠️ {errorMessage}</p>
       </main>
     );
   }
@@ -128,6 +127,10 @@ export default function RecipeDetail() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <AppHeader />
+
+      {errorMessage && (
+        <p className="mb-4 font-base text-[#FF4D50]">⚠️ {errorMessage}</p>
+      )}
 
       {recipe.photos.length > 0 && (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">

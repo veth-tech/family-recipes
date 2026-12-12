@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -24,11 +25,13 @@ import {
 } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
+import { recipeKeys } from "@/lib/queries";
 import type { RecipeDraft } from "../../server/services/import";
 import type { RecipeInput } from "../../server/services/recipes";
 
 export default function NewRecipe() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: session, isPending } = useSession();
   const [importUrl, setImportUrl] = useState("");
   const [importBusy, setImportBusy] = useState(false);
@@ -99,6 +102,8 @@ export default function NewRecipe() {
       // The uploaded photo doubles as the recipe photo
       await api.uploadPhotos(recipe.id, [photoFile]).catch(() => {});
     }
+    queryClient.invalidateQueries({ queryKey: recipeKeys.list });
+    queryClient.invalidateQueries({ queryKey: recipeKeys.tags });
     navigate(`/recipes/${recipe.id}`);
   }
 
