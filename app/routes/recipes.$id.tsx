@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelTopOpen } from "lucide-react";
 import { marked } from "marked";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -20,15 +21,89 @@ function formatMinutes(minutes: number): string {
   return rest > 0 ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
-const ingredientProseClass =
-  "[&_p]:my-1 [&_p]:leading-snug [&_ul]:my-1 [&_ul]:ml-4 [&_ul]:list-disc [&_ol]:my-1 [&_ol]:ml-4 [&_ol]:list-decimal [&_li]:my-0.5 [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-heading [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-heading [&_a]:underline first:[&_p]:mt-0";
+type IngredientRow = { heading: boolean; html: string };
+
+function buildIngredientRows(source: string): IngredientRow[] {
+  return source
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const heading =
+        line.match(/^#{1,6}\s+(.+)$/) ?? line.match(/^\*\*(.+)\*\*$/);
+      const text = heading ? heading[1] : line.replace(/^[-*]\s+/, "");
+      return {
+        heading: Boolean(heading),
+        html: marked.parseInline(text, { async: false }) as string,
+      };
+    });
+}
+
+function IngredientList({
+  rows,
+  compact = false,
+  checked,
+  onToggle,
+}: {
+  rows: IngredientRow[];
+  compact?: boolean;
+  checked: Set<number>;
+  onToggle: (index: number) => void;
+}) {
+  return (
+    <div
+      className={`font-prose ${
+        compact ? "text-[14px]" : "text-[15px]"
+      } font-normal leading-relaxed [&_a]:underline [&_strong]:font-semibold`}
+    >
+      {rows.map((row, index) =>
+        row.heading ? (
+          <div
+            key={index}
+            className="mt-4 mb-1 font-heading text-xs uppercase tracking-wider first:mt-0"
+            dangerouslySetInnerHTML={{ __html: row.html }}
+          />
+        ) : (
+          <div
+            key={index}
+            className="flex cursor-pointer touch-manipulation select-none items-start gap-2 py-1.5"
+            onClick={(event) => {
+              const target = event.target as HTMLElement;
+              if (target.closest('a, [role="checkbox"], input')) return;
+              onToggle(index);
+            }}
+          >
+            <Checkbox
+              checked={checked.has(index)}
+              onCheckedChange={() => onToggle(index)}
+              className="mt-0.5"
+              aria-label={`Mark ingredient ${index + 1} done`}
+            />
+            <span
+              className={`flex-1 -indent-4 pl-4 ${
+                checked.has(index)
+                  ? "text-foreground/45 line-through"
+                  : ""
+              }`}
+              dangerouslySetInnerHTML={{ __html: row.html }}
+            />
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
 
 /** Mobile-only floating ingredients reference; mounted only while scrolling instructions. */
 function MobileIngredientsPanel({
-  html,
+  rows,
+  checked,
+  onToggle,
   onClose,
 }: {
-  html: string;
+  rows: IngredientRow[];
+  checked: Set<number>;
+  onToggle: (index: number) => void;
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLElement>(null);
@@ -75,12 +150,14 @@ function MobileIngredientsPanel({
         >
           ✕
         </Button>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 pr-10">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-2.5 pr-12">
           <p className="mb-1 font-heading">Ingredients</p>
-          {html ? (
-            <div
-              className={ingredientProseClass}
-              dangerouslySetInnerHTML={{ __html: html }}
+          {rows.length > 0 ? (
+            <IngredientList
+              rows={rows}
+              compact
+              checked={checked}
+              onToggle={onToggle}
             />
           ) : (
             <p className="text-sm text-foreground/50">None listed yet.</p>
@@ -119,8 +196,20 @@ export default function RecipeDetail() {
   const instructionsRef = useRef<HTMLDivElement>(null);
   const [showIngredientsPanel, setShowIngredientsPanel] = useState(false);
   const [forceIngredientsPanel, setForceIngredientsPanel] = useState(false);
+  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
+    new Set(),
+  );
   const ingredientsPanelDismissed =
     searchParams.get("hideIngredients") === "1";
+
+  function toggleIngredient(index: number) {
+    setCheckedIngredients((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  }
 
   function openIngredientsPanel() {
     setForceIngredientsPanel(true);
@@ -149,6 +238,7 @@ export default function RecipeDetail() {
   }
 
   useEffect(() => {
+    setCheckedIngredients(new Set());
     const el = instructionsRef.current;
     if (!el) return;
     const update = () => {
@@ -260,25 +350,36 @@ export default function RecipeDetail() {
   }
 
   const prepTotal = (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0);
-  const ingredientsHtml = recipe.ingredients.trim()
-    ? (marked.parse(recipe.ingredients, {
-        async: false,
-        breaks: true,
-      }) as string)
-    : "";
-  const instructionsHtml = recipe.instructions
-    ? (marked.parse(recipe.instructions, { async: false }) as string)
-    : "";
+  const ingredientRows = useMemo(
+    () => buildIngredientRows(recipe.ingredients),
+    [recipe.ingredients],
+  );
+  const instructionsHtml = useMemo(
+    () =>
+      recipe.instructions
+        ? (marked.parse(recipe.instructions, { async: false }) as string)
+        : "",
+    [recipe.instructions],
+  );
+  const noteHtml = useMemo(
+    () =>
+      recipe.notes.map(
+        (note) => marked.parse(note.body, { async: false }) as string,
+      ),
+    [recipe.notes],
+  );
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <AppHeader />
 
-      {ingredientsHtml &&
+      {ingredientRows.length > 0 &&
         (showIngredientsPanel || forceIngredientsPanel) &&
         !ingredientsPanelDismissed && (
           <MobileIngredientsPanel
-            html={ingredientsHtml}
+            rows={ingredientRows}
+            checked={checkedIngredients}
+            onToggle={toggleIngredient}
             onClose={closeIngredientsPanel}
           />
         )}
@@ -386,10 +487,11 @@ export default function RecipeDetail() {
             </CardAction>
           </CardHeader>
           <CardContent>
-            {ingredientsHtml ? (
-              <div
-                className={ingredientProseClass}
-                dangerouslySetInnerHTML={{ __html: ingredientsHtml }}
+            {ingredientRows.length > 0 ? (
+              <IngredientList
+                rows={ingredientRows}
+                checked={checkedIngredients}
+                onToggle={toggleIngredient}
               />
             ) : (
               <p className="text-sm text-foreground/50">None listed yet.</p>
@@ -444,7 +546,7 @@ export default function RecipeDetail() {
 
           {recipe.notes.length > 0 ? (
             <ul className="flex flex-col gap-3">
-              {recipe.notes.map((note) => (
+              {recipe.notes.map((note, index) => (
                 <li
                   key={note.id}
                   className="rounded-base border-2 border-border p-3"
@@ -469,9 +571,7 @@ export default function RecipeDetail() {
                   </div>
                   <div
                     className="mt-1 [&_li]:ml-4 [&_li]:list-disc [&_p]:my-1 first:[&_p]:mt-0"
-                    dangerouslySetInnerHTML={{
-                      __html: marked.parse(note.body, { async: false }) as string,
-                    }}
+                    dangerouslySetInnerHTML={{ __html: noteHtml[index] }}
                   />
                 </li>
               ))}

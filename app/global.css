@@ -48,6 +48,8 @@
      900 heading weight). Remove the Google Fonts link in app/root.tsx if
      you'd rather use a different font. */
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Reading face for recipe prose (ingredients), distinct from UI/headings. */
+  --font-prose: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
