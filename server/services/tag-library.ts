@@ -7,8 +7,8 @@
  *   - prep/cook time -> already a field; the UI filters on it
  *   - vegan/vegetarian -> every recipe is vegan; universal tags are useless
  *
- * Tags describe effort, format, storage, character, role, or a personal
- * favorite. Keep this file as the single source of truth: server validation,
+ * Tags describe effort, format, storage, character, role, or personal
+ * favorites. Keep this file as the single source of truth: server validation,
  * the AI labeler prompt, and the form picker all read from it.
  */
 
@@ -38,7 +38,7 @@ export const TAG_FACETS: readonly { id: TagFacet; label: string }[] = [
   { id: "planning", label: "Planning & storage" },
   { id: "character", label: "Character" },
   { id: "role", label: "Role on the table" },
-  { id: "personal", label: "Personal" },
+  { id: "personal", label: "Personal favorites" },
 ];
 
 export const TAG_LIBRARY: readonly TagDefinition[] = [
@@ -184,6 +184,24 @@ export const TAG_LIBRARY: readonly TagDefinition[] = [
     description: "A repeat household favorite.",
     applyWhen: "Someone in the house asks for it again; this is human judgment.",
   },
+  {
+    slug: "b-favorite",
+    facet: "personal",
+    description: "Brandon's repeat favorite.",
+    applyWhen: "Brandon asks for it again; human-only.",
+  },
+  {
+    slug: "t-favorite",
+    facet: "personal",
+    description: "T's repeat favorite.",
+    applyWhen: "T asks for it again; human-only.",
+  },
+  {
+    slug: "e-favorite",
+    facet: "personal",
+    description: "E's repeat favorite.",
+    applyWhen: "E asks for it again; human-only.",
+  },
 ];
 
 export const TAG_SLUGS: ReadonlySet<string> = new Set(
@@ -194,7 +212,16 @@ export const TAG_BY_SLUG: ReadonlyMap<string, TagDefinition> = new Map(
   TAG_LIBRARY.map((tag) => [tag.slug, tag] as const),
 );
 
-export const MAX_TAGS_PER_RECIPE = 5;
+/** Human-only favorites: the labeler must never assign these. */
+export const PERSONAL_TAGS: ReadonlySet<string> = new Set(
+  TAG_LIBRARY.filter((tag) => tag.facet === "personal").map((tag) => tag.slug),
+);
+
+/** Ceiling for the AI labeler; personal favorites are added by people later. */
+export const MAX_AI_TAGS = 5;
+
+/** Storage/UI ceiling: five descriptive tags plus up to four favorites. */
+export const MAX_TAGS_PER_RECIPE = 9;
 
 /** At most this many tags from each facet. Keeps chips meaningful. */
 export const FACET_LIMITS: Record<TagFacet, number> = {
@@ -203,7 +230,7 @@ export const FACET_LIMITS: Record<TagFacet, number> = {
   planning: 2,
   character: 1,
   role: 2,
-  personal: 1,
+  personal: 4,
 };
 
 /**
@@ -234,8 +261,12 @@ export const LEGACY_TAG_ALIASES: Record<string, string> = {
   "one-pot": "one pot",
   "side dish": "side dish",
   "side-dish": "side dish",
-  "b-favorite": "favorite",
-  "b favorite": "favorite",
+  "b-favorite": "b-favorite",
+  "b favorite": "b-favorite",
+  "t-favorite": "t-favorite",
+  "t favorite": "t-favorite",
+  "e-favorite": "e-favorite",
+  "e favorite": "e-favorite",
   "freezer-friendly": "freezer friendly",
   "meal-prep": "meal prep",
   "sheet-pan": "sheet pan",
@@ -293,7 +324,7 @@ export function sanitizeTags(input: unknown): string[] {
 
 /** One line per tag for the labeler prompt. */
 export function tagListForPrompt(): string {
-  return TAG_FACETS.flatMap((facet) =>
+  return TAG_FACETS.filter((facet) => facet.id !== "personal").flatMap((facet) =>
     TAG_LIBRARY.filter((tag) => tag.facet === facet.id).map((tag) => {
       const avoid = tag.avoidWhen ? ` Avoid when: ${tag.avoidWhen}` : "";
       return `- ${tag.slug} [${facet.label}] — ${tag.description} Apply when: ${tag.applyWhen}${avoid}`;

@@ -13,7 +13,8 @@ import type { ContentBlock } from "@cline/llms";
 import { completeJson } from "./greenpt";
 import {
   BANNED_TAGS,
-  MAX_TAGS_PER_RECIPE,
+  MAX_AI_TAGS,
+  PERSONAL_TAGS,
   sanitizeTags,
   tagListForPrompt,
 } from "./tag-library";
@@ -32,15 +33,15 @@ const SYSTEM_PROMPT = `You assign tags to recipes from a FIXED library. Reply wi
 {"tags": ["tag", ...]}
 
 Rules:
-- Return 2-${MAX_TAGS_PER_RECIPE} tags; aim for 3. Never pad to fill the cap.
+- Return 2-${MAX_AI_TAGS} tags; aim for 3. Never pad to fill the cap.
 - Only use exact tags from the library below. Never invent a tag.
-- A tag must describe something the recipe text cannot answer by search: effort, format, storage, character, role, or a personal favorite.
+- A tag must describe something the recipe text cannot answer by search: effort, format, storage, character, role.
 - Do NOT tag ingredients, dish names, cuisines, or tools. "tofu", "pasta", "beans", "bowl", "asian", "baking" are not tags — search already finds them.
 - NEVER tag vegan or vegetarian. Every recipe in this library is vegan.
-- NEVER assign "favorite"; that is a human-only judgment.
+- NEVER assign personal tags (favorite, b-favorite, t-favorite, e-favorite); they are human-only.
 - Do NOT tag "quick" or minute counts. Time is already a field; the UI filters on it.
 - Only apply a tag when the recipe clearly satisfies it. If unsure, omit it.
-- Respect the facet limits: at most one effort, one format, one character; up to two planning, two role; one personal.
+- Respect the facet limits: at most one effort, one format, one character; up to two planning, two role.
 - If nothing applies, return {"tags": []}.
 
 LIBRARY
@@ -81,7 +82,7 @@ export async function suggestTags(input: TaggingInput): Promise<string[]> {
   ];
 
   const parsed = await completeJson(SYSTEM_PROMPT, content);
-  // `favorite` is human-only. The prompt says so, but models still try; drop it
-  // here so retag/import can only carry over an existing favorite.
-  return sanitizeTags(parsed.tags).filter((tag) => tag !== "favorite");
+  // Personal favorites are human-only. The prompt says so, but models still
+  // try; drop them here so retag/import can only carry over existing favorites.
+  return sanitizeTags(parsed.tags).filter((tag) => !PERSONAL_TAGS.has(tag));
 }

@@ -12,7 +12,7 @@
 
 import { greenPtConfigured } from "../server/services/greenpt";
 import { listRecipes, updateRecipe } from "../server/services/recipes";
-import { sanitizeTags } from "../server/services/tag-library";
+import { PERSONAL_TAGS, sanitizeTags } from "../server/services/tag-library";
 import { suggestTags } from "../server/services/tagging";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -43,8 +43,11 @@ for (const recipe of recipes) {
     continue;
   }
 
-  // `favorite` is human-only; the labeler never assigns it, so carry it over.
-  if (before.includes("favorite")) after = [...new Set([...after, "favorite"])];
+  // Personal favorites are human-only; the labeler never assigns them.
+  const personal = before.filter((tag) => PERSONAL_TAGS.has(tag));
+  if (personal.length > 0) {
+    after = [...new Set([...after, ...personal])];
+  }
 
   console.log(
     `\n${recipe.title}\n  before: ${before.join(", ") || "(none)"}\n  after:  ${after.join(", ") || "(none)"}`,

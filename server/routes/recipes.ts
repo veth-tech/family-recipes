@@ -1,7 +1,7 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { getSessionUser, requireAuth, type AppEnv } from "../middleware";
 import * as recipesService from "../services/recipes";
-import { TAG_LIBRARY } from "../services/tag-library";
+import { PERSONAL_TAGS, TAG_LIBRARY } from "../services/tag-library";
 import { greenPtConfigured } from "../services/greenpt";
 import { suggestTags } from "../services/tagging";
 import { searchRecipes } from "../services/search";
@@ -216,10 +216,10 @@ export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
 
       try {
         const suggested = await suggestTags(recipe);
-        // `favorite` is human-only; the labeler never assigns it, so carry it
-        // over instead of wiping a household favorite on every retag.
-        const favorite = recipe.tags.includes("favorite") ? ["favorite"] : [];
-        const tags = [...new Set([...suggested, ...favorite])];
+        // Personal favorites are human-only; the labeler never assigns them,
+        // so carry over whatever the household already marked.
+        const personal = recipe.tags.filter((tag) => PERSONAL_TAGS.has(tag));
+        const tags = [...new Set([...suggested, ...personal])];
         const updated = await recipesService.updateRecipe(id, { tags });
         return c.json({ id, tags: updated?.tags ?? tags });
       } catch {

@@ -250,7 +250,7 @@ export function RecipeForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
         </div>
         <p className="text-xs text-foreground/60">
           Tags describe what search can&apos;t: effort, format, storage,
-          character, role.
+          character, role. Personal favorites are human-only.
         </p>
       </Field>
 

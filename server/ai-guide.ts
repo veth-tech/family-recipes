@@ -82,7 +82,7 @@ every subsequent request. Check who you are with GET /api/me.
 
 - Ingredients are inline markdown, one per line — preserve the author's wording.
 - Instructions are markdown; numbered steps render as a list.
-- Tags come from a closed library (effort, format, storage, character, role, favorite). Ingredients, cuisines, tools, time words, and vegan/vegetarian are not tags — search and the time fields already cover them.
+- Tags come from a closed library (effort, format, storage, character, role). Personal favorites (favorite, b-favorite, t-favorite, e-favorite) are human-only. Ingredients, cuisines, tools, time words, and vegan/vegetarian are not tags — search and the time fields already cover them.
 - Source URLs are private: public reads return sourceUrl: null. Sign in to see them.
 - Notes are attributed history; authors can delete their own. Photos live in /data.
 - Full machine-readable spec: GET /doc (OpenAPI 3.0). Browsable UI: /docs.
