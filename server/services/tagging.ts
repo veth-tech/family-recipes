@@ -81,5 +81,7 @@ export async function suggestTags(input: TaggingInput): Promise<string[]> {
   ];
 
   const parsed = await completeJson(SYSTEM_PROMPT, content);
-  return sanitizeTags(parsed.tags);
+  // `favorite` is human-only. The prompt says so, but models still try; drop it
+  // here so retag/import can only carry over an existing favorite.
+  return sanitizeTags(parsed.tags).filter((tag) => tag !== "favorite");
 }
