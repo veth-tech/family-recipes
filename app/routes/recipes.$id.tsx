@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PanelTopOpen } from "lucide-react";
 import { marked } from "marked";
-import { useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { AppHeader } from "@/components/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
@@ -19,9 +20,93 @@ function formatMinutes(minutes: number): string {
   return rest > 0 ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
+const ingredientProseClass =
+  "[&_p]:my-1 [&_p]:leading-snug [&_ul]:my-1 [&_ul]:ml-4 [&_ul]:list-disc [&_ol]:my-1 [&_ol]:ml-4 [&_ol]:list-decimal [&_li]:my-0.5 [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-heading [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-heading [&_a]:underline first:[&_p]:mt-0";
+
+/** Mobile-only floating ingredients reference; mounted only while scrolling instructions. */
+function MobileIngredientsPanel({
+  html,
+  onClose,
+}: {
+  html: string;
+  onClose: () => void;
+}) {
+  const panelRef = useRef<HTMLElement>(null);
+  const dragStart = useRef<{ y: number; height: number } | null>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
+
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    const current = panelRef.current?.getBoundingClientRect().height;
+    if (!current) return;
+    dragStart.current = { y: event.clientY, height: current };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const start = dragStart.current;
+    if (!start) return;
+    const next = start.height + (event.clientY - start.y);
+    const max = window.innerHeight * 0.8;
+    setPanelHeight(Math.max(96, Math.min(max, next)));
+  }
+
+  function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    dragStart.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  return (
+    <aside
+      ref={panelRef}
+      style={{ height: panelHeight ? `${panelHeight}px` : "33dvh" }}
+      aria-label="Ingredients reference"
+      className="fixed inset-x-0 top-0 z-30 overflow-hidden border-b-2 border-border bg-secondary-background md:hidden"
+    >
+      <div className="flex h-full flex-col">
+        <Button
+          size="icon-xs"
+          variant="neutral"
+          className="absolute right-2 top-2 z-10"
+          aria-label="Close ingredients panel"
+          onClick={onClose}
+        >
+          ✕
+        </Button>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2 pr-10">
+          <p className="mb-1 font-heading">Ingredients</p>
+          {html ? (
+            <div
+              className={ingredientProseClass}
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          ) : (
+            <p className="text-sm text-foreground/50">None listed yet.</p>
+          )}
+        </div>
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize ingredients panel"
+          className="flex h-6 shrink-0 cursor-ns-resize touch-none items-center justify-center border-t-2 border-border"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+        >
+          <span className="h-1.5 w-10 rounded-full bg-foreground/30" />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
 export default function RecipeDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const { data: recipe, error: loadError } = useQuery(recipeQuery(id));
@@ -31,6 +116,55 @@ export default function RecipeDetail() {
   const [noteBusy, setNoteBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const instructionsRef = useRef<HTMLDivElement>(null);
+  const [showIngredientsPanel, setShowIngredientsPanel] = useState(false);
+  const [forceIngredientsPanel, setForceIngredientsPanel] = useState(false);
+  const ingredientsPanelDismissed =
+    searchParams.get("hideIngredients") === "1";
+
+  function openIngredientsPanel() {
+    setForceIngredientsPanel(true);
+    if (ingredientsPanelDismissed) {
+      setSearchParams(
+        (params) => {
+          const next = new URLSearchParams(params);
+          next.delete("hideIngredients");
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }
+
+  function closeIngredientsPanel() {
+    setForceIngredientsPanel(false);
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        next.set("hideIngredients", "1");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  useEffect(() => {
+    const el = instructionsRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      setShowIngredientsPanel(
+        rect.top <= window.innerHeight / 3 && rect.bottom > 0,
+      );
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [recipe?.id]);
 
   function reload() {
     if (!id) return;
@@ -140,6 +274,15 @@ export default function RecipeDetail() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <AppHeader />
 
+      {ingredientsHtml &&
+        (showIngredientsPanel || forceIngredientsPanel) &&
+        !ingredientsPanelDismissed && (
+          <MobileIngredientsPanel
+            html={ingredientsHtml}
+            onClose={closeIngredientsPanel}
+          />
+        )}
+
       {errorMessage && (
         <p className="mb-4 font-base text-[#FF4D50]">⚠️ {errorMessage}</p>
       )}
@@ -230,11 +373,22 @@ export default function RecipeDetail() {
         <Card className="h-fit bg-secondary-background">
           <CardHeader>
             <CardTitle>Ingredients</CardTitle>
+            <CardAction>
+              <Button
+                size="icon-xs"
+                variant="neutral"
+                className="md:hidden"
+                aria-label="Open ingredients panel"
+                onClick={openIngredientsPanel}
+              >
+                <PanelTopOpen />
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent>
             {ingredientsHtml ? (
               <div
-                className="[&_p]:my-1 [&_p]:leading-snug [&_ul]:my-1 [&_ul]:ml-4 [&_ul]:list-disc [&_ol]:my-1 [&_ol]:ml-4 [&_ol]:list-decimal [&_li]:my-0.5 [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-heading [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-heading [&_a]:underline first:[&_p]:mt-0"
+                className={ingredientProseClass}
                 dangerouslySetInnerHTML={{ __html: ingredientsHtml }}
               />
             ) : (
@@ -243,7 +397,7 @@ export default function RecipeDetail() {
           </CardContent>
         </Card>
 
-        <Card className="h-fit bg-secondary-background">
+        <Card ref={instructionsRef} className="h-fit bg-secondary-background">
           <CardHeader>
             <CardTitle>Instructions</CardTitle>
           </CardHeader>
