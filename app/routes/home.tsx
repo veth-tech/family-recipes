@@ -86,19 +86,16 @@ export default function Home() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10">
-      <AppHeader />
+      <AppHeader showAddRecipe />
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl">Our recipes</h1>
-          {recipes && (
-            <p className="text-sm text-foreground/60">
-              {recipes.length} recipe{recipes.length === 1 ? "" : "s"} in the
-              library
-            </p>
-          )}
-        </div>
-        <Button render={<Link to="/recipes/new" />}>+ Add recipe</Button>
+      <div className="mb-6">
+        <h1 className="text-3xl">Our recipes</h1>
+        {recipes && (
+          <p className="text-sm text-foreground/60">
+            {recipes.length} recipe{recipes.length === 1 ? "" : "s"} in the
+            library
+          </p>
+        )}
       </div>
 
       <Input
