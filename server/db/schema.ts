@@ -114,6 +114,9 @@ export const photos = sqliteTable("photos", {
     .references(() => recipes.id, { onDelete: "cascade" }),
   filename: text("filename").notNull(),
   alt: text("alt"),
+  // Exactly one photo per recipe may be marked main; reads fall back to the
+  // earliest photo when none is marked.
+  isPrimary: integer("is_primary", { mode: "boolean" }).notNull().default(false),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),

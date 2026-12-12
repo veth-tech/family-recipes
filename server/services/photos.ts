@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db/client";
 import { photos } from "../db/schema";
 import { config } from "../env";
@@ -125,21 +125,39 @@ export async function deletePhoto(id: string): Promise<boolean> {
   return true;
 }
 
+/** Mark one photo as the recipe's main image; the rest become secondary. */
+export async function setPrimaryPhoto(
+  recipeId: string,
+  photoId: string,
+): Promise<boolean> {
+  const [photo] = await db
+    .select({ id: photos.id })
+    .from(photos)
+    .where(and(eq(photos.id, photoId), eq(photos.recipeId, recipeId)));
+  if (!photo) return false;
+  await db
+    .update(photos)
+    .set({ isPrimary: false })
+    .where(eq(photos.recipeId, recipeId));
+  await db.update(photos).set({ isPrimary: true }).where(eq(photos.id, photoId));
+  return true;
+}
+
 export async function listPhotosForRecipe(recipeId: string): Promise<PhotoDTO[]> {
   const rows = await db
     .select()
     .from(photos)
     .where(eq(photos.recipeId, recipeId))
-    .orderBy(photos.createdAt);
+    .orderBy(desc(photos.isPrimary), photos.createdAt);
   return rows.map(toDTO);
 }
 
-/** First photo (by upload time) per recipe — for home card thumbnails. */
+/** Main photo per recipe (marked one, else earliest upload) — card thumbnails. */
 export async function firstPhotoByRecipe(): Promise<Map<string, string>> {
   const rows = await db
     .select({ id: photos.id, recipeId: photos.recipeId, createdAt: photos.createdAt })
     .from(photos)
-    .orderBy(photos.createdAt);
+    .orderBy(desc(photos.isPrimary), photos.createdAt);
   const map = new Map<string, string>();
   for (const row of rows) {
     if (!map.has(row.recipeId)) map.set(row.recipeId, row.id);

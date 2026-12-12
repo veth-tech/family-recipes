@@ -126,10 +126,12 @@ export default function RecipeDetail() {
   }
 
   const prepTotal = (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0);
-  const ingredients = recipe.ingredients
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const ingredientsHtml = recipe.ingredients.trim()
+    ? (marked.parse(recipe.ingredients, {
+        async: false,
+        breaks: true,
+      }) as string)
+    : "";
   const instructionsHtml = recipe.instructions
     ? (marked.parse(recipe.instructions, { async: false }) as string)
     : "";
@@ -230,17 +232,11 @@ export default function RecipeDetail() {
             <CardTitle>Ingredients</CardTitle>
           </CardHeader>
           <CardContent>
-            {ingredients.length > 0 ? (
-              <ul className="flex flex-col gap-1.5">
-                {ingredients.map((line, index) => (
-                  <li key={index} className="flex gap-2">
-                    <span aria-hidden className="text-main">
-                      ●
-                    </span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
+            {ingredientsHtml ? (
+              <div
+                className="[&_p]:my-1 [&_p]:leading-snug [&_ul]:my-1 [&_ul]:ml-4 [&_ul]:list-disc [&_ol]:my-1 [&_ol]:ml-4 [&_ol]:list-decimal [&_li]:my-0.5 [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:font-heading [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:font-heading [&_a]:underline first:[&_p]:mt-0"
+                dangerouslySetInnerHTML={{ __html: ingredientsHtml }}
+              />
             ) : (
               <p className="text-sm text-foreground/50">None listed yet.</p>
             )}

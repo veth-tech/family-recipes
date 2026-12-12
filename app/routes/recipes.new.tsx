@@ -157,16 +157,17 @@ export default function NewRecipe() {
         <CardHeader>
           <CardTitle>Import a recipe</CardTitle>
           <CardDescription>
-            From a link or a photo — we pull the title, ingredients,
-            instructions and photo. You review everything before it's saved.
+            Paste copied recipe text, or import from a link or photo — we pull
+            the title, ingredients, instructions and photo. You review
+            everything before it's saved.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="photo">
+          <Tabs defaultValue="text">
             <TabsList className="mb-4 grid w-full grid-cols-3">
-              <TabsTrigger value="photo">From a photo</TabsTrigger>
-              <TabsTrigger value="url">From a URL</TabsTrigger>
               <TabsTrigger value="text">Paste text</TabsTrigger>
+              <TabsTrigger value="url">From a URL</TabsTrigger>
+              <TabsTrigger value="photo">From a photo</TabsTrigger>
             </TabsList>
 
             <TabsContent value="url">

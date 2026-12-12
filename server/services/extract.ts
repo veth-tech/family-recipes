@@ -21,7 +21,7 @@ const SYSTEM_PROMPT = `You extract recipes from photos of cookbook pages, recipe
   "instructions": string,
   "tags": string[]
 }
-- ingredients: ONE INGREDIENT PER LINE, verbatim from the source.
+- ingredients: inline markdown is welcome (bold, italics, links), but keep ONE INGREDIENT PER LINE with no bullet markers and preserve the source's wording.
 - instructions: markdown, numbered steps (use "### Section" headings if the source has them).
 - tags: lowercase, short, e.g. ["dessert", "baking"].
 Use null for anything the source doesn't show. If the source does not contain a recipe, reply exactly {"error": "not a recipe"}.`;
@@ -172,7 +172,7 @@ export async function fixRecipeWithPrompt(
   "instructions": string,
   "tags": string[]
 }
-- ingredients: ONE INGREDIENT PER LINE.
+- ingredients: inline markdown is welcome (bold, italics, links), but keep ONE INGREDIENT PER LINE with no bullet markers.
 - instructions: markdown, numbered steps.
 Keep everything the instruction doesn't mention unchanged. If the instruction can't apply to this recipe, return the recipe unchanged.`,
   );

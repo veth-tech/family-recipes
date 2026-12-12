@@ -178,7 +178,7 @@ export function RecipeForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
         </Field>
       </div>
 
-      <Field label="Ingredients (one per line — paste freely)">
+      <Field label="Ingredients (markdown welcome, one per line)">
         <Textarea
           value={ingredients}
           onChange={(e) => setIngredients(e.target.value)}

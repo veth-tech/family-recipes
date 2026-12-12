@@ -86,8 +86,9 @@ export async function getRecipe(id: string): Promise<RecipeDetailDTO | null> {
     .innerJoin(user, eq(notes.userId, user.id))
     .where(eq(notes.recipeId, id))
     .orderBy(desc(notes.createdAt));
+  const photosList = await listPhotosForRecipe(id);
   return {
-    ...toDTO(row, (await listPhotosForRecipe(id))[0]?.id ?? null),
+    ...toDTO(row, photosList[0]?.id ?? null),
     notes: noteRows.map((n) => ({
       id: n.id,
       userId: n.userId,
@@ -95,7 +96,7 @@ export async function getRecipe(id: string): Promise<RecipeDetailDTO | null> {
       body: n.body,
       createdAt: n.createdAt.toISOString(),
     })),
-    photos: await listPhotosForRecipe(id),
+    photos: photosList,
   };
 }
 

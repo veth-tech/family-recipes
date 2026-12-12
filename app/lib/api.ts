@@ -121,4 +121,10 @@ export const api = {
 
   deletePhoto: (photoId: string) =>
     request<void>(`/api/photos/${photoId}`, { method: "DELETE" }),
+
+  setPrimaryPhoto: (recipeId: string, photoId: string) =>
+    request<void>(`/api/recipes/${recipeId}/primary-photo`, {
+      method: "PUT",
+      body: JSON.stringify({ photoId }),
+    }),
 };

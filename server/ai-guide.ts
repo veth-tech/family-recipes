@@ -30,8 +30,9 @@ every subsequent request. Check who you are with GET /api/me.
       "sourceUrl": "https://…",                     // optional
       "sourceBook": "Veganomicon p. 112",           // optional
       "servings": 4, "prepMinutes": 15, "cookMinutes": 20,  // optional ints
-      "ingredients": "400 g firm tofu\\n3 tbsp soy sauce",   // freeform text,
-                                    // ONE INGREDIENT PER LINE, verbatim
+      "ingredients": "400 g firm tofu\\n3 tbsp soy sauce",   // inline markdown
+                                    // (bold/links ok), ONE
+                                    // INGREDIENT PER LINE, verbatim
       "instructions": "1. Press the tofu…\\n\\n## Sauce\\n- Whisk…", // markdown ok
       "tags": ["quick weeknight", "noodles"]        // lowercase strings
     }
@@ -69,12 +70,13 @@ every subsequent request. Check who you are with GET /api/me.
 
     POST /api/recipes/{id}/photos            multipart/form-data, field "files"
     POST /api/recipes/{id}/photos/from-url   {"url": "<image url>"} (server downloads)
+    PUT  /api/recipes/{id}/primary-photo     {"photoId": "<photo id>"} — main image
     DELETE /api/photos/{photoId}
     GET  /api/photos/{photoId}               public image bytes
 
 ## 5. Conventions
 
-- Ingredients are freeform text, one per line — preserve the author's wording.
+- Ingredients are inline markdown, one per line — preserve the author's wording.
 - Instructions are markdown; numbered steps render as a list.
 - Notes are attributed history; authors can delete their own. Photos live in /data.
 - Full machine-readable spec: GET /doc (OpenAPI 3.0). Browsable UI: /docs.

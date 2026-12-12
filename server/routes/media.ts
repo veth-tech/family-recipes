@@ -8,6 +8,10 @@ const noteInputSchema = z.object({
   body: z.string().min(1).max(5000),
 });
 
+const primaryPhotoInputSchema = z.object({
+  photoId: z.string().min(1),
+});
+
 const photoUploadResponseSchema = z.object({
   photos: z.array(
     z.object({ id: z.string(), url: z.string(), createdAt: z.string() }),
@@ -126,6 +130,37 @@ export function registerMediaRoutes(app: OpenAPIHono<AppEnv>): void {
         );
       }
       return c.json({ photos: saved, errors }, 201);
+    },
+  );
+
+  // --- Main image ------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/api/recipes/{id}/primary-photo",
+      tags: ["Photos"],
+      middleware: [requireAuth],
+      request: {
+        params: idParams,
+        body: {
+          content: { "application/json": { schema: primaryPhotoInputSchema } },
+          required: true,
+        },
+      },
+      responses: {
+        204: { description: "Main photo updated" },
+        404: { description: "Photo not found for this recipe" },
+      },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const { photoId } = c.req.valid("json");
+      const ok = await photosService.setPrimaryPhoto(id, photoId);
+      if (!ok) {
+        return c.json({ error: "Photo not found for this recipe" }, 404);
+      }
+      return c.body(null, 204);
     },
   );
 
