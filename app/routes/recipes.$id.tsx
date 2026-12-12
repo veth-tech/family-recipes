@@ -202,6 +202,25 @@ export default function RecipeDetail() {
   const ingredientsPanelDismissed =
     searchParams.get("hideIngredients") === "1";
 
+  const ingredientRows = useMemo(
+    () => buildIngredientRows(recipe?.ingredients ?? ""),
+    [recipe?.ingredients],
+  );
+  const instructionsHtml = useMemo(
+    () =>
+      recipe?.instructions
+        ? (marked.parse(recipe.instructions, { async: false }) as string)
+        : "",
+    [recipe?.instructions],
+  );
+  const noteHtml = useMemo(
+    () =>
+      (recipe?.notes ?? []).map(
+        (note) => marked.parse(note.body, { async: false }) as string,
+      ),
+    [recipe?.notes],
+  );
+
   function toggleIngredient(index: number) {
     setCheckedIngredients((current) => {
       const next = new Set(current);
@@ -350,24 +369,6 @@ export default function RecipeDetail() {
   }
 
   const prepTotal = (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0);
-  const ingredientRows = useMemo(
-    () => buildIngredientRows(recipe.ingredients),
-    [recipe.ingredients],
-  );
-  const instructionsHtml = useMemo(
-    () =>
-      recipe.instructions
-        ? (marked.parse(recipe.instructions, { async: false }) as string)
-        : "",
-    [recipe.instructions],
-  );
-  const noteHtml = useMemo(
-    () =>
-      recipe.notes.map(
-        (note) => marked.parse(note.body, { async: false }) as string,
-      ),
-    [recipe.notes],
-  );
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
