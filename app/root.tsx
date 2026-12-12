@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import type { LinksFunction } from "react-router";
 import {
   Links,
@@ -9,6 +10,7 @@ import {
 } from "react-router";
 
 import "./global.css";
+import { useSession } from "./lib/auth-client";
 import { queryClient } from "./lib/query-client";
 
 export const links: LinksFunction = () => [
@@ -61,10 +63,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Recipe responses depend on whether a session cookie is present (source URLs
+ * are private). Drop cached data when the signed-in user changes so one auth
+ * state never reuses another state's response.
+ */
+function AuthCacheBoundary({ children }: { children: React.ReactNode }) {
+  const { data: session, isPending } = useSession();
+  const userId = session?.user.id ?? null;
+  const previousUserId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    // Wait for the session to settle so the first load never clears a query
+    // that is still fetching.
+    if (isPending) return;
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) {
+      // Refetch active queries under the new auth state instead of clearing
+      // them outright, so observers update immediately.
+      void queryClient.invalidateQueries();
+    }
+    previousUserId.current = userId;
+  }, [isPending, userId]);
+
+  return <>{children}</>;
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <AuthCacheBoundary>
+        <Outlet />
+      </AuthCacheBoundary>
     </QueryClientProvider>
   );
 }

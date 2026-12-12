@@ -1,5 +1,5 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
-import { requireAuth, type AppEnv } from "../middleware";
+import { getSessionUser, requireAuth, type AppEnv } from "../middleware";
 import * as recipesService from "../services/recipes";
 import { searchRecipes } from "../services/search";
 import {
@@ -17,6 +17,11 @@ import {
 // Reads are public; writes require auth (login is "just for publishing").
 // ---------------------------------------------------------------------------
 
+/** Public responses never expose the source URL (no crawler backlinks). */
+function withoutSourceUrl<T extends { sourceUrl: string | null }>(recipe: T): T {
+  return { ...recipe, sourceUrl: null };
+}
+
 export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
   app.openapi(
     createRoute({
@@ -31,11 +36,18 @@ export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
             },
           },
           description:
-            "All recipes (the library fits in memory — the client filters)",
+            "All recipes (the library fits in memory — the client filters). " +
+            "sourceUrl is null for unauthenticated requests.",
         },
       },
     }),
-    async (c) => c.json({ recipes: await recipesService.listRecipes() }),
+    async (c) => {
+      const viewer = await getSessionUser(c.req.raw.headers);
+      const recipes = await recipesService.listRecipes();
+      return c.json({
+        recipes: viewer ? recipes : recipes.map(withoutSourceUrl),
+      });
+    },
   );
 
   app.openapi(
@@ -85,16 +97,18 @@ export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
       responses: {
         200: {
           content: { "application/json": { schema: recipeDetailSchema } },
-          description: "Recipe with notes",
+          description:
+            "Recipe with notes; sourceUrl is null for unauthenticated requests",
         },
         404: { description: "Not found" },
       },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
+      const viewer = await getSessionUser(c.req.raw.headers);
       const recipe = await recipesService.getRecipe(id);
       if (!recipe) return c.json({ error: "Recipe not found" }, 404);
-      return c.json(recipe);
+      return c.json(viewer ? recipe : withoutSourceUrl(recipe));
     },
   );
 

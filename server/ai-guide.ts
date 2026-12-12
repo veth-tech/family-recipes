@@ -16,8 +16,8 @@ every subsequent request. Check who you are with GET /api/me.
 
 ## 2. Reading
 
-    GET  /api/recipes            → {"recipes": [...]}  (whole library, fits in memory)
-    GET  /api/recipes/{id}       → full recipe incl. notes + photos
+    GET  /api/recipes            → {"recipes": [...]}  (whole library; sourceUrl is null unless authenticated)
+    GET  /api/recipes/{id}       → full recipe incl. notes + photos (sourceUrl is null unless authenticated)
     GET  /api/recipes/tags       → {"tags": [...]}
     GET  /api/search?q=lentils   → fuzzy full-text (typos welcome)
 
@@ -78,6 +78,7 @@ every subsequent request. Check who you are with GET /api/me.
 
 - Ingredients are inline markdown, one per line — preserve the author's wording.
 - Instructions are markdown; numbered steps render as a list.
+- Source URLs are private: public reads return sourceUrl: null. Sign in to see them.
 - Notes are attributed history; authors can delete their own. Photos live in /data.
 - Full machine-readable spec: GET /doc (OpenAPI 3.0). Browsable UI: /docs.
 - Be polite: this is a family site. Don't bulk-delete anything.

@@ -45,7 +45,10 @@ export const recipeResponseSchema = z.object({
   id: z.string(),
   title: z.string(),
   description: z.string().nullable(),
-  sourceUrl: z.string().nullable(),
+  sourceUrl: z
+    .string()
+    .nullable()
+    .openapi({ description: "Hidden (null) on unauthenticated responses" }),
   sourceBook: z.string().nullable(),
   servings: z.number().nullable(),
   prepMinutes: z.number().nullable(),
