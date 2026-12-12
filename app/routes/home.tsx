@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import MiniSearch from "minisearch";
-import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { useMemo } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { RecipeCard } from "@/components/recipe-card";
 import { AppHeader } from "@/components/app-header";
@@ -12,8 +12,9 @@ import type { RecipeDTO } from "../../server/services/recipes";
 
 export default function Home() {
   const { data: recipes, error } = useQuery(recipesQuery);
-  const [query, setQuery] = useState("");
-  const [activeTags, setActiveTags] = useState<string[]>([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get("q") ?? "";
+  const activeTags = searchParams.getAll("tag");
 
   const tags = useMemo(
     () => [...new Set((recipes ?? []).flatMap((r) => r.tags))].sort(),
@@ -48,10 +49,38 @@ export default function Home() {
   }, [recipes, query, activeTags, searchIndex]);
 
   function toggleTag(tag: string) {
-    setActiveTags((current) =>
-      current.includes(tag)
-        ? current.filter((t) => t !== tag)
-        : [...current, tag],
+    // Discrete filter changes push history, so Back can undo a filter.
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      const active = next.getAll("tag");
+      next.delete("tag");
+      const updated = active.includes(tag)
+        ? active.filter((t) => t !== tag)
+        : [...active, tag];
+      for (const t of updated) next.append("tag", t);
+      return next;
+    });
+  }
+
+  function clearTags() {
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      next.delete("tag");
+      return next;
+    });
+  }
+
+  function updateQuery(value: string) {
+    // Replace so typing doesn't spam the back history; leaving the page and
+    // returning restores the search from the URL.
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        return next;
+      },
+      { replace: true },
     );
   }
 
@@ -75,7 +104,7 @@ export default function Home() {
       <Input
         type="search"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => updateQuery(event.target.value)}
         placeholder="Search recipes, ingredients… (fuzzy, typos welcome)"
         className="h-12 text-base"
       />
@@ -93,7 +122,7 @@ export default function Home() {
             </Button>
           ))}
           {activeTags.length > 0 && (
-            <Button size="xs" variant="noShadow" onClick={() => setActiveTags([])}>
+            <Button size="xs" variant="noShadow" onClick={clearTags}>
               clear
             </Button>
           )}
