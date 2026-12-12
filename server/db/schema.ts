@@ -99,7 +99,7 @@ export const notes = sqliteTable("notes", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id),
-  // Append-only: notes are never edited or deleted, just like tasting notes
+  // Tasting notes; authors can delete their own
   body: text("body").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()

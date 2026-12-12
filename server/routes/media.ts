@@ -1,6 +1,6 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { requireAuth, type AppEnv } from "../middleware";
-import { addNote, getRecipe } from "../services/recipes";
+import { addNote, deleteNote, getRecipe } from "../services/recipes";
 import * as photosService from "../services/photos";
 import { idParams, noteResponseSchema } from "./schemas";
 
@@ -16,7 +16,7 @@ const photoUploadResponseSchema = z.object({
 });
 
 export function registerMediaRoutes(app: OpenAPIHono<AppEnv>): void {
-  // --- Notes (append-only) --------------------------------------------------
+  // --- Notes ----------------------------------------------------------------
 
   app.openapi(
     createRoute({
@@ -45,6 +45,32 @@ export function registerMediaRoutes(app: OpenAPIHono<AppEnv>): void {
       const note = await addNote(id, c.get("user").id, body);
       if (!note) return c.json({ error: "Recipe not found" }, 404);
       return c.json(note, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/api/notes/{id}",
+      tags: ["Notes"],
+      middleware: [requireAuth],
+      request: { params: idParams },
+      responses: {
+        204: { description: "Deleted" },
+        403: { description: "Only the author can delete this note" },
+        404: { description: "Note not found" },
+      },
+    }),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const result = await deleteNote(id, c.get("user").id);
+      if (result === "not_found") {
+        return c.json({ error: "Note not found" }, 404);
+      }
+      if (result === "forbidden") {
+        return c.json({ error: "Only the author can delete this note" }, 403);
+      }
+      return c.body(null, 204);
     },
   );
 

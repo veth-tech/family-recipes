@@ -99,7 +99,7 @@ export async function getRecipe(id: string): Promise<RecipeDetailDTO | null> {
   };
 }
 
-/** Append-only notes: no edit, no delete — just like tasting notes. */
+/** Notes are appended history; authors may delete their own. */
 export async function addNote(
   recipeId: string,
   userId: string,
@@ -125,6 +125,20 @@ export async function addNote(
     body: row.body,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+export async function deleteNote(
+  noteId: string,
+  userId: string,
+): Promise<"deleted" | "not_found" | "forbidden"> {
+  const [note] = await db
+    .select({ userId: notes.userId })
+    .from(notes)
+    .where(eq(notes.id, noteId));
+  if (!note) return "not_found";
+  if (note.userId !== userId) return "forbidden";
+  await db.delete(notes).where(eq(notes.id, noteId));
+  return "deleted";
 }
 
 export async function createRecipe(

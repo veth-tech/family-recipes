@@ -67,6 +67,16 @@ export default function RecipeDetail() {
     }
   }
 
+  async function handleDeleteNote(noteId: string) {
+    if (!window.confirm("Delete this note?")) return;
+    try {
+      await api.deleteNote(noteId);
+      reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   async function handlePhotoUpload(files: FileList | null) {
     if (!id || !files || files.length === 0) return;
     setPhotoBusy(true);
@@ -258,7 +268,7 @@ export default function RecipeDetail() {
         <CardHeader>
           <CardTitle>Notes</CardTitle>
           <p className="text-sm text-foreground/50">
-            Tasting notes &amp; mods — append-only, they never disappear.
+            Tasting notes &amp; mods — you can delete notes you wrote.
           </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -289,10 +299,24 @@ export default function RecipeDetail() {
                   key={note.id}
                   className="rounded-base border-2 border-border p-3"
                 >
-                  <p className="text-xs text-foreground/60">
-                    <span className="font-heading">{note.userName}</span> ·{" "}
-                    {note.createdAt.slice(0, 10)}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-foreground/60">
+                      <span className="font-heading">{note.userName}</span> ·{" "}
+                      {note.createdAt.slice(0, 10)}
+                    </p>
+                    {session?.user.id === note.userId && (
+                      <Button
+                        size="xs"
+                        variant="neutral"
+                        className="shrink-0"
+                        onClick={() => handleDeleteNote(note.id)}
+                        title="Delete note"
+                        aria-label="Delete note"
+                      >
+                        ✕
+                      </Button>
+                    )}
+                  </div>
                   <div
                     className="mt-1 [&_li]:ml-4 [&_li]:list-disc [&_p]:my-1 first:[&_p]:mt-0"
                     dangerouslySetInnerHTML={{

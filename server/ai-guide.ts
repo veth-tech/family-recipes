@@ -37,8 +37,9 @@ every subsequent request. Check who you are with GET /api/me.
     }
     PATCH  /api/recipes/{id}         partial update (same fields, all optional)
     DELETE /api/recipes/{id}         delete (cascades notes + photos)
-    POST   /api/recipes/{id}/notes   {"body": "Doubled the garlic"} — append-only,
-                                     never edit or delete notes
+    POST   /api/recipes/{id}/notes   {"body": "Doubled the garlic"} — attributed
+                                     tasting note
+    DELETE /api/notes/{noteId}       delete one of your own notes
     POST   /api/import/url           {"url": "https://…"} — parses the page's
                                      schema.org Recipe data into a DRAFT.
                                      It is NOT saved. Review the draft, then
@@ -75,7 +76,7 @@ every subsequent request. Check who you are with GET /api/me.
 
 - Ingredients are freeform text, one per line — preserve the author's wording.
 - Instructions are markdown; numbered steps render as a list.
-- Notes are append-only history. Photos live in /data (persisted volume).
+- Notes are attributed history; authors can delete their own. Photos live in /data.
 - Full machine-readable spec: GET /doc (OpenAPI 3.0). Browsable UI: /docs.
 - Be polite: this is a family site. Don't bulk-delete anything.
 `;

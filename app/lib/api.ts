@@ -107,6 +107,9 @@ export const api = {
       body: JSON.stringify({ body }),
     }),
 
+  deleteNote: (noteId: string) =>
+    request<void>(`/api/notes/${noteId}`, { method: "DELETE" }),
+
   uploadPhotos: (recipeId: string, files: File[]) => {
     const form = new FormData();
     for (const file of files) form.append("files", file);
