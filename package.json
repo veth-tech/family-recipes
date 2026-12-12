@@ -13,6 +13,7 @@
     "typecheck": "tsc",
     "db:generate": "drizzle-kit generate",
     "seed": "node --env-file=.env --import tsx scripts/seed.ts",
+    "retag": "node --env-file=.env --import tsx scripts/retag.ts",
     "create-user": "node --env-file=.env --import tsx scripts/create-user.ts"
   },
   "dependencies": {

@@ -4,7 +4,10 @@
  * Pages without schema.org data fall back to AI extraction (see ./extract).
  */
 
-import { extractRecipeFromText, greenPtConfigured } from "./extract";
+import { extractRecipeFromText } from "./extract";
+import { greenPtConfigured } from "./greenpt";
+import { sanitizeTags } from "./tag-library";
+import { suggestTags } from "./tagging";
 
 export class ImportError extends Error {}
 
@@ -289,7 +292,7 @@ export async function importRecipeFromUrl(
 
   const resolvedUrl = typeof node.url === "string" ? cleanText(node.url) : null;
 
-  return {
+  const draft: RecipeDraft = {
     title: cleanText(node.name),
     description: cleanText(node.description),
     sourceUrl: resolvedUrl ?? urlString,
@@ -303,7 +306,22 @@ export async function importRecipeFromUrl(
           .join("\n")
       : (cleanText(node.recipeIngredient) ?? ""),
     instructions: instructionsToMarkdown(node.recipeInstructions),
-    tags: collectTags(node),
+    tags: [],
     imageUrl: firstImageUrl(node.image),
   };
+
+  // Schema.org keywords are source metadata, not useful tags. Prefer the
+  // dedicated labeler; fall back to salvaging legacy keywords only when AI is
+  // not configured. Either way the closed library has the final say.
+  if (greenPtConfigured()) {
+    try {
+      draft.tags = await suggestTags(draft);
+    } catch {
+      draft.tags = sanitizeTags(collectTags(node));
+    }
+  } else {
+    draft.tags = sanitizeTags(collectTags(node));
+  }
+
+  return draft;
 }

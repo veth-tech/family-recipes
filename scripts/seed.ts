@@ -50,7 +50,7 @@ handful roasted peanuts, crushed`,
 3. Toss noodles and tofu through the sauce over low heat until glossy.
 
 4. Top with spring onions and crushed peanuts.`,
-    tags: ["quick weeknight", "noodles", "tofu", "30 minutes"],
+    tags: ["easy", "main", "comfort"],
   },
   {
     title: "Smoky Lentil Chili",
@@ -78,7 +78,7 @@ juice of 1 lime`,
 3. Finish with lime juice and salt to taste.
 
 **Serving:** rice, avocado, coriander, and a big spoon of coconut yogurt.`,
-    tags: ["comfort food", "freezer-friendly", "lentils", "one pot"],
+    tags: ["comfort", "freezer friendly", "one pot", "smoky"],
   },
   {
     title: "Lemon Garlic Chickpea Pasta",
@@ -101,7 +101,7 @@ big handful parsley, chopped`,
 3. Add the pasta, lemon zest and juice, and a good splash of pasta water. Toss hard.
 
 4. Off the heat, stir through the parmesan and parsley until creamy.`,
-    tags: ["quick weeknight", "pasta", "15 minutes", "chickpeas"],
+    tags: ["easy", "main", "fresh"],
   },
 ];
 

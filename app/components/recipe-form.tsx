@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { BusyLabel } from "@/components/busy-label";
@@ -6,7 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { tagsQuery } from "@/lib/queries";
+import {
+  FACET_LIMITS,
+  MAX_TAGS_PER_RECIPE,
+  TAG_BY_SLUG,
+  TAG_FACETS,
+  TAG_LIBRARY,
+  sanitizeTags,
+} from "../../server/services/tag-library";
 import type { RecipeDraft } from "../../server/services/import";
 import type { RecipeInput } from "../../server/services/recipes";
 
@@ -36,24 +42,38 @@ export function RecipeForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
   const [cookMinutes, setCookMinutes] = useState(initial?.cookMinutes?.toString() ?? "");
   const [ingredients, setIngredients] = useState(initial?.ingredients ?? "");
   const [instructions, setInstructions] = useState(initial?.instructions ?? "");
-  const [tagText, setTagText] = useState((initial?.tags ?? []).join(", "));
-  const { data: allTags = [] } = useQuery(tagsQuery);
+  const [tags, setTags] = useState<string[]>(
+    sanitizeTags(initial?.tags ?? []),
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [fixPrompt, setFixPrompt] = useState("");
   const [fixing, setFixing] = useState(false);
   const [fixError, setFixError] = useState<string | null>(null);
 
-  const tags = tagText
-    .split(",")
-    .map((tag) => tag.trim().toLowerCase())
-    .filter(Boolean);
+  function toggleTag(slug: string) {
+    setTags((prev) => {
+      if (prev.includes(slug)) return prev.filter((tag) => tag !== slug);
 
-  function toggleTag(tag: string) {
-    const next = tags.includes(tag)
-      ? tags.filter((t) => t !== tag)
-      : [...tags, tag];
-    setTagText(next.join(", "));
+      const definition = TAG_BY_SLUG.get(slug);
+      if (!definition) return prev;
+
+      const sameFacet = prev.filter(
+        (tag) => TAG_BY_SLUG.get(tag)?.facet === definition.facet,
+      );
+      const next =
+        sameFacet.length >= FACET_LIMITS[definition.facet]
+          ? [...prev.filter((tag) => tag !== sameFacet[0]), slug]
+          : [...prev, slug];
+
+      const sanitized = sanitizeTags(next);
+      if (sanitized.includes(slug) || prev.length < MAX_TAGS_PER_RECIPE) {
+        return sanitized;
+      }
+
+      // At the overall cap: drop the oldest pick and retry so the click isn't dead.
+      return sanitizeTags([...prev.slice(1), slug]);
+    });
   }
 
   const numberOrNull = (value: string) =>
@@ -68,7 +88,7 @@ export function RecipeForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
     if (draft.cookMinutes !== null) setCookMinutes(String(draft.cookMinutes));
     if (draft.ingredients) setIngredients(draft.ingredients);
     if (draft.instructions) setInstructions(draft.instructions);
-    if (draft.tags.length > 0) setTagText(draft.tags.join(", "));
+    if (draft.tags.length > 0) setTags(sanitizeTags(draft.tags));
   }
 
   async function handleFix() {
@@ -197,30 +217,42 @@ export function RecipeForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
         />
       </Field>
 
-      <Field label="Tags (comma-separated)">
-        <Input
-          value={tagText}
-          onChange={(e) => setTagText(e.target.value)}
-          placeholder="quick weeknight, pasta, 30 minutes"
-        />
-      </Field>
+      <Field label="Tags">
+        <div className="flex flex-col gap-3">
+          {TAG_FACETS.map((facet) => {
+            const facetTags = TAG_LIBRARY.filter(
+              (tag) => tag.facet === facet.id,
+            );
+            if (facetTags.length === 0) return null;
 
-      {allTags.length > 0 && (
-        <div className="-mt-2 flex flex-wrap gap-2">
-          {allTags.map((tag) => (
-            <Button
-              key={tag}
-              type="button"
-              size="xs"
-              variant={tags.includes(tag) ? "default" : "neutral"}
-              onClick={() => toggleTag(tag)}
-              title={tags.includes(tag) ? "Remove tag" : "Add tag"}
-            >
-              {tag}
-            </Button>
-          ))}
+            return (
+              <div key={facet.id}>
+                <span className="text-xs font-heading text-foreground/60">
+                  {facet.label}
+                </span>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {facetTags.map((tag) => (
+                    <Button
+                      key={tag.slug}
+                      type="button"
+                      size="xs"
+                      variant={tags.includes(tag.slug) ? "default" : "neutral"}
+                      onClick={() => toggleTag(tag.slug)}
+                      title={tag.description}
+                    >
+                      {tag.slug}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      )}
+        <p className="text-xs text-foreground/60">
+          Tags describe what search can&apos;t: effort, format, storage,
+          character, role.
+        </p>
+      </Field>
 
       {error && <p className="font-base text-[#FF4D50]">⚠️ {error}</p>}
 

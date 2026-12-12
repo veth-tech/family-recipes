@@ -1,5 +1,6 @@
-// One-off check: extractRecipeFromPhoto against a fake OpenAI-compatible
-// server (stand-in for greenPT). Run: node --env-file=.env --import tsx scripts/check-extract.ts
+// One-off check: extractRecipeFromPhoto + the dedicated tagging call against a
+// fake OpenAI-compatible server (stand-in for greenPT).
+// Run: node --env-file=.env --import tsx scripts/check-extract.ts
 import http from "node:http";
 
 // Must be set BEFORE the (hoisted) import below — env.ts snapshots at load.
@@ -9,7 +10,7 @@ process.env.GREENPT_MODEL = "test-vision";
 
 const { extractRecipeFromPhoto } = await import("../server/services/extract");
 
-const REPLY = {
+const EXTRACT_REPLY = {
   title: "Lentil Soup",
   description: "Weeknight staple",
   servings: 4,
@@ -17,14 +18,18 @@ const REPLY = {
   cookMinutes: 30,
   ingredients: "200 g red lentils\n1 onion",
   instructions: "1. Sauté onion.\n2. Add lentils and simmer.",
-  tags: ["Soup", "vegan"],
 };
+
+const TAG_REPLY = { tags: ["easy", "main"] };
 
 const server = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     const payload = JSON.parse(body);
+    const isTagging = JSON.stringify(payload.messages).includes(
+      "You assign tags",
+    );
     const assert = (ok: boolean, msg: string) => {
       if (!ok) {
         console.error(`FAIL: ${msg}`);
@@ -33,12 +38,19 @@ const server = http.createServer((req, res) => {
     };
     assert(req.url === "/v1/chat/completions", "posts to /chat/completions");
     assert(payload.model === "test-vision", "uses configured model");
-    const content = payload.messages.at(-1).content;
-    const image = content.find((b: any) => b.type === "image_url");
-    assert(image.image_url.url.startsWith("data:image/png;base64,"), "image sent as data URL");
 
+    if (!isTagging) {
+      const content = payload.messages.at(-1).content;
+      const image = content.find((b: any) => b.type === "image_url");
+      assert(
+        image.image_url.url.startsWith("data:image/png;base64,"),
+        "image sent as data URL",
+      );
+    }
+
+    const reply = isTagging ? TAG_REPLY : EXTRACT_REPLY;
     res.writeHead(200, { "Content-Type": "text/event-stream" });
-    for (const piece of [ "```json\n", JSON.stringify(REPLY), "\n```" ]) {
+    for (const piece of ["```json\n", JSON.stringify(reply), "\n```"]) {
       res.write(
         `data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`,
       );
@@ -62,10 +74,19 @@ server.listen(8787, async () => {
   };
   assert(draft.title === "Lentil Soup", "title extracted");
   assert(draft.servings === 4, "servings extracted");
-  assert(draft.ingredients === "200 g red lentils\n1 onion", "ingredients extracted");
-  assert(draft.tags.join(",") === "soup,vegan", "tags lowercased");
-  assert(draft.sourceUrl === null && draft.imageUrl === null, "source/image null");
-  console.log("✓ extractRecipeFromPhoto works end-to-end (fake greenPT)");
+  assert(
+    draft.ingredients === "200 g red lentils\n1 onion",
+    "ingredients extracted",
+  );
+  assert(
+    draft.tags.join(",") === "easy,main",
+    "tags come from the closed library",
+  );
+  assert(
+    draft.sourceUrl === null && draft.imageUrl === null,
+    "source/image null",
+  );
+  console.log("✓ extractRecipeFromPhoto + tagging work end-to-end (fake greenPT)");
   server.close();
   process.exit(0);
 });

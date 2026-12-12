@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "../db/client";
 import { notes, photos, recipes, user } from "../db/schema";
 import { rebuildSearchIndex } from "./search";
+import { sanitizeTags } from "./tag-library";
 import {
   firstPhotoByRecipe,
   listPhotosForRecipe,
@@ -58,7 +59,7 @@ type RecipeRow = typeof recipes.$inferSelect;
 function toDTO(row: RecipeRow, primaryPhotoId: string | null): RecipeDTO {
   return {
     ...row,
-    tags: JSON.parse(row.tags) as string[],
+    tags: sanitizeTags(JSON.parse(row.tags)),
     primaryPhotoId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -159,7 +160,7 @@ export async function createRecipe(
       cookMinutes: input.cookMinutes ?? null,
       ingredients: input.ingredients ?? "",
       instructions: input.instructions ?? "",
-      tags: JSON.stringify(input.tags ?? []),
+      tags: JSON.stringify(sanitizeTags(input.tags ?? [])),
       createdBy: userId,
     })
     .returning();
@@ -183,7 +184,9 @@ export async function updateRecipe(
       ...(input.cookMinutes !== undefined && { cookMinutes: input.cookMinutes }),
       ...(input.ingredients !== undefined && { ingredients: input.ingredients }),
       ...(input.instructions !== undefined && { instructions: input.instructions }),
-      ...(input.tags !== undefined && { tags: JSON.stringify(input.tags) }),
+      ...(input.tags !== undefined && {
+        tags: JSON.stringify(sanitizeTags(input.tags)),
+      }),
       updatedAt: new Date(),
     })
     .where(eq(recipes.id, id))

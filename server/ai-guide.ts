@@ -18,7 +18,8 @@ every subsequent request. Check who you are with GET /api/me.
 
     GET  /api/recipes            → {"recipes": [...]}  (whole library; sourceUrl is null unless authenticated)
     GET  /api/recipes/{id}       → full recipe incl. notes + photos (sourceUrl is null unless authenticated)
-    GET  /api/recipes/tags       → {"tags": [...]}
+    GET  /api/recipes/tags       → {"tags": [...]}  (tags in use)
+    GET  /api/tags               → {"tags": [{slug, facet, description}]}  (closed library)
     GET  /api/search?q=lentils   → fuzzy full-text (typos welcome)
 
 ## 3. Writing (all require the session cookie)
@@ -34,9 +35,12 @@ every subsequent request. Check who you are with GET /api/me.
                                     // (bold/links ok), ONE
                                     // INGREDIENT PER LINE, verbatim
       "instructions": "1. Press the tofu…\\n\\n## Sauce\\n- Whisk…", // markdown ok
-      "tags": ["quick weeknight", "noodles"]        // lowercase strings
+      "tags": ["easy", "main"]                    // closed library; no ingredients, no vegan/vegetarian
     }
     PATCH  /api/recipes/{id}         partial update (same fields, all optional)
+    POST   /api/recipes/{id}/retag   re-label one recipe from the closed library
+                                     (requires the session cookie; server-side
+                                     AI call, applies tags directly)
     DELETE /api/recipes/{id}         delete (cascades notes + photos)
     POST   /api/recipes/{id}/notes   {"body": "Doubled the garlic"} — attributed
                                      tasting note
@@ -78,6 +82,7 @@ every subsequent request. Check who you are with GET /api/me.
 
 - Ingredients are inline markdown, one per line — preserve the author's wording.
 - Instructions are markdown; numbered steps render as a list.
+- Tags come from a closed library (effort, format, storage, character, role, favorite). Ingredients, cuisines, tools, time words, and vegan/vegetarian are not tags — search and the time fields already cover them.
 - Source URLs are private: public reads return sourceUrl: null. Sign in to see them.
 - Notes are attributed history; authors can delete their own. Photos live in /data.
 - Full machine-readable spec: GET /doc (OpenAPI 3.0). Browsable UI: /docs.

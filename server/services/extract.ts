@@ -6,9 +6,11 @@
  * Drafts are never saved — same review-first flow as the URL importer.
  */
 
-import { createHandler, type ApiHandler, type ContentBlock } from "@cline/llms";
-import { config } from "../env";
+import type { ContentBlock } from "@cline/llms";
 import { ImportError, type RecipeDraft } from "./import";
+import { completeJson, greenPtConfigured } from "./greenpt";
+import { sanitizeTags } from "./tag-library";
+import { suggestTags } from "./tagging";
 
 const SYSTEM_PROMPT = `You extract recipes from photos of cookbook pages, recipe cards, screenshots, and web page text. Reply with ONLY a JSON object (no markdown fences) shaped like:
 {
@@ -18,48 +20,19 @@ const SYSTEM_PROMPT = `You extract recipes from photos of cookbook pages, recipe
   "prepMinutes": number | null,
   "cookMinutes": number | null,
   "ingredients": string,
-  "instructions": string,
-  "tags": string[]
+  "instructions": string
 }
 - ingredients: inline markdown is welcome (bold, italics, links), but keep ONE INGREDIENT PER LINE with no bullet markers and preserve the source's wording.
 - instructions: markdown, numbered steps (use "### Section" headings if the source has them).
-- tags: lowercase, short, e.g. ["dessert", "baking"].
 Use null for anything the source doesn't show. If the source does not contain a recipe, reply exactly {"error": "not a recipe"}.`;
 
-export function greenPtConfigured(): boolean {
-  return Boolean(
-    config.greenPt.apiKey && config.greenPt.baseUrl && config.greenPt.modelId,
-  );
-}
-
-function greenPtHandler(): ApiHandler {
-  return createHandler({
-    providerId: "openai-compatible",
-    clientType: "openai-compatible",
-    baseUrl: config.greenPt.baseUrl,
-    apiKey: config.greenPt.apiKey,
-    modelId: config.greenPt.modelId,
-    capabilities: ["vision", "streaming"],
-  });
-}
-
 async function runGreenPt(
-  handler: ApiHandler,
   content: ContentBlock[],
   systemPrompt: string = SYSTEM_PROMPT,
 ): Promise<RecipeDraft> {
-  const stream = handler.createMessage(systemPrompt, [
-    { role: "user", content },
-  ]);
-
-  let text = "";
-  for await (const chunk of stream) {
-    if (chunk.type === "text") text += chunk.text;
-  }
-
   let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(stripFences(text));
+    parsed = await completeJson(systemPrompt, content);
   } catch {
     throw new ImportError(
       "The model didn't return readable recipe data — try again with a clearer source",
@@ -71,14 +44,29 @@ async function runGreenPt(
   return mapParsedToDraft(parsed);
 }
 
+/**
+ * Tagging is best-effort: a failed labeler should never block the import. The
+ * recipe still arrives with no tags, and the user can pick from the library.
+ */
+async function withSuggestedTags(draft: RecipeDraft): Promise<RecipeDraft> {
+  if (!greenPtConfigured()) return draft;
+  try {
+    draft.tags = await suggestTags(draft);
+  } catch {
+    draft.tags = [];
+  }
+  return draft;
+}
+
 export async function extractRecipeFromPhoto(
   buffer: Buffer,
   mediaType: string,
 ): Promise<RecipeDraft> {
-  return runGreenPt(greenPtHandler(), [
+  const draft = await runGreenPt([
     { type: "image", data: buffer.toString("base64"), mediaType },
     { type: "text", text: "Extract this recipe as JSON." },
   ]);
+  return withSuggestedTags(draft);
 }
 
 /**
@@ -90,7 +78,7 @@ export async function extractRecipeFromText(
   text: string,
   sourceUrl: string | null,
 ): Promise<RecipeDraft> {
-  const draft = await runGreenPt(greenPtHandler(), [
+  const draft = await runGreenPt([
     {
       type: "text",
       text: `Extract the recipe from this source as JSON.\n\n${htmlToText(text)}`,
@@ -99,7 +87,7 @@ export async function extractRecipeFromText(
   // Source URL is only set when we actually know it (URL import) — never
   // trust the model to echo it.
   draft.sourceUrl = sourceUrl;
-  return draft;
+  return withSuggestedTags(draft);
 }
 
 function mapParsedToDraft(parsed: Record<string, unknown>): RecipeDraft {
@@ -119,20 +107,11 @@ function mapParsedToDraft(parsed: Record<string, unknown>): RecipeDraft {
       typeof parsed.ingredients === "string" ? parsed.ingredients : "",
     instructions:
       typeof parsed.instructions === "string" ? parsed.instructions : "",
-    tags: Array.isArray(parsed.tags)
-      ? parsed.tags
-          .filter((t): t is string => typeof t === "string")
-          .map((t) => t.trim().toLowerCase())
-          .filter(Boolean)
-      : [],
+    // Extraction does not label. Anything the model volunteered is forced
+    // through the closed library so source keywords ("tofu", "pasta") die here.
+    tags: sanitizeTags(parsed.tags),
     imageUrl: str(parsed.imageUrl),
   };
-}
-
-/** Tolerate models that wrap JSON in ```json fences despite instructions. */
-function stripFences(text: string): string {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  return (fenced ? fenced[1] : text).trim();
 }
 
 /**
@@ -153,8 +132,7 @@ export async function fixRecipeWithPrompt(
   },
   prompt: string,
 ): Promise<RecipeDraft> {
-  return runGreenPt(
-    greenPtHandler(),
+  const fixed = await runGreenPt(
     [
       {
         type: "text",
@@ -174,8 +152,15 @@ export async function fixRecipeWithPrompt(
 }
 - ingredients: inline markdown is welcome (bold, italics, links), but keep ONE INGREDIENT PER LINE with no bullet markers.
 - instructions: markdown, numbered steps.
+- tags: copy the input tags unchanged. Never invent tags.
 Keep everything the instruction doesn't mention unchanged. If the instruction can't apply to this recipe, return the recipe unchanged.`,
   );
+
+  // A fix that forgets to echo tags must not wipe them.
+  if (fixed.tags.length === 0 && recipe.tags?.length) {
+    fixed.tags = sanitizeTags(recipe.tags);
+  }
+  return fixed;
 }
 
 /** Cheap HTML → text: drop scripts/styles/tags, decode the usual entities. */

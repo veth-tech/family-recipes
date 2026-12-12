@@ -1,6 +1,9 @@
 import { createRoute, type OpenAPIHono, z } from "@hono/zod-openapi";
 import { getSessionUser, requireAuth, type AppEnv } from "../middleware";
 import * as recipesService from "../services/recipes";
+import { TAG_LIBRARY } from "../services/tag-library";
+import { greenPtConfigured } from "../services/greenpt";
+import { suggestTags } from "../services/tagging";
 import { searchRecipes } from "../services/search";
 import {
   idParams,
@@ -65,6 +68,40 @@ export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
       },
     }),
     async (c) => c.json({ tags: await recipesService.distinctTags() }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/api/tags",
+      tags: ["Recipes"],
+      responses: {
+        200: {
+          content: {
+            "application/json": {
+              schema: z.object({
+                tags: z.array(
+                  z.object({
+                    slug: z.string(),
+                    facet: z.string(),
+                    description: z.string(),
+                  }),
+                ),
+              }),
+            },
+          },
+          description: "Closed tag library (slug, facet, description)",
+        },
+      },
+    }),
+    async (c) =>
+      c.json({
+        tags: TAG_LIBRARY.map(({ slug, facet, description }) => ({
+          slug,
+          facet,
+          description,
+        })),
+      }),
   );
 
   app.openapi(
@@ -136,6 +173,58 @@ export function registerRecipeRoutes(app: OpenAPIHono<AppEnv>): void {
       const recipe = await recipesService.updateRecipe(id, input);
       if (!recipe) return c.json({ error: "Recipe not found" }, 404);
       return c.json(recipe);
+    },
+  );
+
+  // Re-label one recipe through the closed library. Requires a session (or an
+  // agent token added later); the labeler runs server-side, so this works in
+  // the production image without shipping the retag script.
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/api/recipes/{id}/retag",
+      tags: ["Recipes"],
+      middleware: [requireAuth],
+      request: { params: idParams },
+      responses: {
+        200: {
+          content: {
+            "application/json": {
+              schema: z.object({ id: z.string(), tags: z.array(z.string()) }),
+            },
+          },
+          description: "Recipe re-tagged from the closed library",
+        },
+        400: { description: "Tagging not configured or model failed" },
+        404: { description: "Not found" },
+      },
+    }),
+    async (c) => {
+      if (!greenPtConfigured()) {
+        return c.json(
+          {
+            error:
+              "Tagging isn't configured — set GREENPT_API_KEY, GREENPT_BASE_URL and GREENPT_MODEL",
+          },
+          400,
+        );
+      }
+
+      const { id } = c.req.valid("param");
+      const recipe = await recipesService.getRecipe(id);
+      if (!recipe) return c.json({ error: "Recipe not found" }, 404);
+
+      try {
+        const suggested = await suggestTags(recipe);
+        // `favorite` is human-only; the labeler never assigns it, so carry it
+        // over instead of wiping a household favorite on every retag.
+        const favorite = recipe.tags.includes("favorite") ? ["favorite"] : [];
+        const tags = [...new Set([...suggested, ...favorite])];
+        const updated = await recipesService.updateRecipe(id, { tags });
+        return c.json({ id, tags: updated?.tags ?? tags });
+      } catch {
+        return c.json({ error: "Couldn't tag that recipe — try again" }, 400);
+      }
     },
   );
 

@@ -5,8 +5,8 @@ import {
   extractRecipeFromPhoto,
   extractRecipeFromText,
   fixRecipeWithPrompt,
-  greenPtConfigured,
 } from "../services/extract";
+import { greenPtConfigured } from "../services/greenpt";
 import { MAX_PHOTO_BYTES } from "../services/photos";
 import * as photosService from "../services/photos";
 import { idParams } from "./schemas";
@@ -83,7 +83,11 @@ export function registerImportRoutes(app: OpenAPIHono<AppEnv>): void {
         body: {
           content: {
             "multipart/form-data": {
-              schema: z.object({ file: z.instanceof(File) }),
+              schema: z.object({
+                file: z
+                  .instanceof(File)
+                  .openapi({ type: "string", format: "binary" }),
+              }),
             },
           },
           required: true,
