@@ -10,6 +10,7 @@ import {
 } from "react-router";
 
 import "./global.css";
+import { PixelClouds } from "./components/pixel-clouds";
 import { useSession } from "./lib/auth-client";
 import { queryClient } from "./lib/query-client";
 
@@ -46,8 +47,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
-        <footer className="mt-12 border-t-2 border-border px-4 py-6 text-center text-xs text-foreground/60">
+        {/* Clouds are the bottom layer; content and footer stack above it so
+            nothing (sticky headers, dropdowns, cards) can fall underneath. */}
+        <PixelClouds />
+        <div className="relative z-10">{children}</div>
+        <footer className="relative z-10 mt-12 border-t-2 border-border px-4 py-6 text-center text-xs text-foreground/60">
           <p>
             Made with <span aria-label="love">❤️</span> and <span aria-label="robots">🤖</span> in Montana
           </p>

@@ -61,3 +61,35 @@
     @apply font-heading;
   }
 }
+
+/**
+ * Gentle background drift for the pixel clouds.
+ *
+ * `--drift-x` / `--drift-y` are set per cloud so each one takes a different
+ * path and amplitude; duration and delay are staggered inline for the same
+ * reason. The keyframes travel out and back with ease-in-out, so the loop has
+ * no visible snap at either end.
+ */
+@keyframes cloud-float {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(var(--drift-x, 14px), var(--drift-y, 4px), 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cloud-float {
+  animation: cloud-float var(--float-duration, 26s) ease-in-out
+    var(--float-delay, 0s) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud-float {
+    animation: none;
+  }
+}

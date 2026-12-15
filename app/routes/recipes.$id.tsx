@@ -436,40 +436,42 @@ export default function RecipeDetail() {
         </div>
       )}
 
-      <div className="mb-6">
-        <h1 className="text-3xl">{recipe.title}</h1>
-        {recipe.description && (
-          <p className="mt-1 text-foreground/70">{recipe.description}</p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {prepTotal > 0 && (
-            <Badge variant="neutral">⏱ {formatMinutes(prepTotal)}</Badge>
+      <Card className="mb-6 bg-secondary-background">
+        <CardContent>
+          <h1 className="font-heading text-3xl">{recipe.title}</h1>
+          {recipe.description && (
+            <p className="mt-1 text-foreground/70">{recipe.description}</p>
           )}
-          {recipe.servings && (
-            <Badge variant="neutral">Serves {recipe.servings}</Badge>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {prepTotal > 0 && (
+              <Badge variant="neutral">⏱ {formatMinutes(prepTotal)}</Badge>
+            )}
+            {recipe.servings && (
+              <Badge variant="neutral">Serves {recipe.servings}</Badge>
+            )}
+            {recipe.tags.map((tag) => (
+              <Badge key={tag}>{tag}</Badge>
+            ))}
+          </div>
+          {(recipe.sourceUrl || recipe.sourceBook) && (
+            <p className="mt-3 text-sm text-foreground/60">
+              Source:{" "}
+              {recipe.sourceUrl ? (
+                <a
+                  href={recipe.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  {recipe.sourceUrl}
+                </a>
+              ) : null}
+              {recipe.sourceUrl && recipe.sourceBook ? " · " : ""}
+              {recipe.sourceBook}
+            </p>
           )}
-          {recipe.tags.map((tag) => (
-            <Badge key={tag}>{tag}</Badge>
-          ))}
-        </div>
-        {(recipe.sourceUrl || recipe.sourceBook) && (
-          <p className="mt-3 text-sm text-foreground/60">
-            Source:{" "}
-            {recipe.sourceUrl ? (
-              <a
-                href={recipe.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              >
-                {recipe.sourceUrl}
-              </a>
-            ) : null}
-            {recipe.sourceUrl && recipe.sourceBook ? " · " : ""}
-            {recipe.sourceBook}
-          </p>
-        )}
-      </div>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 md:grid-cols-[1fr_1.5fr]">
         <Card className="h-fit bg-secondary-background">
